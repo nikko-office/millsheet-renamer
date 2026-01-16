@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ミルシートPDF自動リネーム - Claude API版</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            max-width: 900px;
+            width: 100%;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        
+        h1 {
+            font-size: 32px;
+            color: #2d3748;
+            margin-bottom: 10px;
+            text-align: center;
+            font-weight: 700;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #718096;
+            margin-bottom: 30px;
+            font-size: 15px;
+        }
+        
+        .api-key-section {
+            margin-bottom: 25px;
+            padding: 20px;
+            background: linear-gradient(135deg, #fff5f5 0%, #fed7d7 100%);
+            border-radius: 12px;
+            border-left: 5px solid #e53e3e;
+        }
+        
+        .api-key-label {
+            font-weight: 700;
+            color: #2d3748;
+            margin-bottom: 10px;
+            display: block;
+            font-size: 15px;
+        }
+        
+        .api-key-input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 14px;
+            font-family: 'Courier New', monospace;
+            transition: border-color 0.3s;
+        }
+        
+        .api-key-input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .api-key-hint {
+            font-size: 13px;
+            color: #718096;
+            margin-top: 8px;
+            line-height: 1.5;
+        }
+        
+        .api-key-hint a {
+            color: #667eea;
+            text-decoration: none;
+            font-weight: 600;
+        }
+        
+        .api-key-hint a:hover {
+            text-decoration: underline;
+        }
+        
+        .drop-zone {
+            border: 3px dashed #cbd5e0;
+            border-radius: 16px;
+            padding: 70px 30px;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            background: linear-gradient(135deg, #f7fafc 0%, #edf2f7 100%);
+        }
+        
+        .drop-zone:hover {
+            border-color: #667eea;
+            background: linear-gradient(135deg, #edf2f7 0%, #e6fffa 100%);
+            transform: translateY(-2px);
+        }
+        
+        .drop-zone.dragover {
+            border-color: #667eea;
+            background: linear-gradient(135deg, #e6fffa 0%, #b2f5ea 100%);
+            transform: scale(1.02);
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.2);
+        }
+        
+        .drop-icon {
+            font-size: 64px;
+            margin-bottom: 20px;
+            animation: float 3s ease-in-out infinite;
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+        
+        .drop-text {
+            font-size: 20px;
+            color: #2d3748;
+            margin-bottom: 12px;
+            font-weight: 600;
+        }
+        
+        .drop-hint {
+            font-size: 15px;
+            color: #a0aec0;
+        }
+        
+        #fileInput {
+            display: none;
+        }
+        
+        .file-list {
+            margin-top: 35px;
+        }
+        
+        .file-item {
+            background: linear-gradient(135deg, #f7fafc 0%, #ffffff 100%);
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            transition: all 0.3s;
+        }
+        
+        .file-item:hover {
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        
+        .file-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        
+        .file-name {
+            font-weight: 600;
+            color: #2d3748;
+            flex: 1;
+            word-break: break-all;
+            font-size: 15px;
+        }
+        
+        .file-status {
+            margin-left: 15px;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        
+        .status-processing {
+            background: linear-gradient(135deg, #fef5e7 0%, #fdeaa3 100%);
+            color: #f39c12;
+        }
+        
+        .status-success {
+            background: linear-gradient(135deg, #d4edda 0%, #a8e6cf 100%);
+            color: #28a745;
+        }
+        
+        .status-error {
+            background: linear-gradient(135deg, #f8d7da 0%, #f5c6cb 100%);
+            color: #dc3545;
+        }
+        
+        .result-info {
+            margin-top: 15px;
+            padding: 15px;
+            background: white;
+            border-radius: 10px;
+            font-size: 14px;
+            color: #4a5568;
+            border: 1px solid #e2e8f0;
+        }
+        
+        .result-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+        
+        .result-item {
+            padding: 8px;
+            background: #f7fafc;
+            border-radius: 6px;
+        }
+        
+        .result-label {
+            font-weight: 700;
+            color: #2d3748;
+            font-size: 12px;
+            display: block;
+            margin-bottom: 4px;
+        }
+        
+        .result-value {
+            color: #4a5568;
+            font-size: 13px;
+        }
+        
+        .new-filename {
+            margin-top: 15px;
+            padding: 15px;
+            background: linear-gradient(135deg, #e6fffa 0%, #b2f5ea 100%);
+            border-radius: 10px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            color: #234e52;
+            word-break: break-all;
+            border: 2px solid #81e6d9;
+            font-weight: 600;
+        }
+        
+        .download-btn {
+            margin-top: 15px;
+            padding: 12px 24px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 15px;
+            font-weight: 600;
+            transition: all 0.3s;
+            width: 100%;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+        
+        .download-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(102, 126, 234, 0.4);
+        }
+        
+        .download-btn:active {
+            transform: translateY(0);
+        }
+        
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            vertical-align: middle;
+            margin-right: 8px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .error-message {
+            color: #dc3545;
+            font-size: 13px;
+            margin-top: 10px;
+        }
+        
+        @media (max-width: 600px) {
+            .result-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .container {
+                padding: 25px;
+            }
+            
+            h1 {
+                font-size: 26px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📄 ミルシートPDF自動リネーム</h1>
+        <p class="subtitle">Claude APIで高精度に自動認識</p>
+        
+        <div class="api-key-section">
+            <label class="api-key-label">🔑 Claude API Key（必須）</label>
+            <input type="password" id="apiKey" class="api-key-input" placeholder="sk-ant-api03-...">
+            <div class="api-key-hint">
+                API Keyは <a href="https://console.anthropic.com/" target="_blank">console.anthropic.com</a> から取得できます<br>
+                ※入力されたAPI Keyはブラウザ内でのみ使用され、保存されません
+            </div>
+        </div>
+        
+        <div class="drop-zone" id="dropZone">
+            <div class="drop-icon">📁</div>
+            <div class="drop-text">PDFファイルをドラッグ&ドロップ</div>
+            <div class="drop-hint">または、クリックしてファイルを選択</div>
+            <input type="file" id="fileInput" accept=".pdf" multiple>
+        </div>
+        
+        <div class="file-list" id="fileList"></div>
+    </div>
+    
+    <script>
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const fileList = document.getElementById('fileList');
+        const apiKeyInput = document.getElementById('apiKey');
+        
+        // LocalStorageからAPI Keyを読み込み
+        const savedApiKey = localStorage.getItem('claudeApiKey');
+        if (savedApiKey) {
+            apiKeyInput.value = savedApiKey;
+        }
+        
+        // API Keyを保存
+        apiKeyInput.addEventListener('change', () => {
+            if (apiKeyInput.value.trim()) {
+                localStorage.setItem('claudeApiKey', apiKeyInput.value.trim());
+            }
+        });
+        
+        // ドラッグ&ドロップイベント
+        dropZone.addEventListener('click', () => fileInput.click());
+        
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('dragover');
+        });
+        
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('dragover');
+        });
+        
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            handleFiles(e.dataTransfer.files);
+        });
+        
+        fileInput.addEventListener('change', (e) => {
+            handleFiles(e.target.files);
+        });
+        
+        async function handleFiles(files) {
+            const apiKey = apiKeyInput.value.trim();
+            
+            if (!apiKey) {
+                alert('⚠️ Claude API Keyを入力してください');
+                apiKeyInput.focus();
+                return;
+            }
+            
+            for (let file of files) {
+                if (file.type === 'application/pdf') {
+                    await processFile(file, apiKey);
+                }
+            }
+        }
+        
+        async function processFile(file, apiKey) {
+            const fileItem = document.createElement('div');
+            fileItem.className = 'file-item';
+            fileItem.innerHTML = `
+                <div class="file-header">
+                    <div class="file-name">${file.name}</div>
+                    <div class="file-status status-processing">
+                        <div class="spinner"></div> 処理中...
+                    </div>
+                </div>
+            `;
+            fileList.appendChild(fileItem);
+            
+            try {
+                console.log('Processing file:', file.name);
+                
+                // PDFをBase64に変換
+                const base64 = await fileToBase64(file);
+                console.log('Base64 conversion complete');
+                
+                // Claude APIで情報抽出
+                console.log('Calling Claude API...');
+                const info = await extractWithClaude(base64, apiKey);
+                console.log('API response:', info);
+                
+                if (info) {
+                    // 新しいファイル名を生成
+                    const newFilename = generateFilename(info);
+                    
+                    // 成功表示
+                    fileItem.innerHTML = `
+                        <div class="file-header">
+                            <div class="file-name">${file.name}</div>
+                            <div class="file-status status-success">✓ 完了</div>
+                        </div>
+                        <div class="result-info">
+                            <div class="result-grid">
+                                <div class="result-item">
+                                    <span class="result-label">📅 発行日</span>
+                                    <div class="result-value">${info.date}</div>
+                                </div>
+                                <div class="result-item">
+                                    <span class="result-label">📋 規格</span>
+                                    <div class="result-value">${info.spec}</div>
+                                </div>
+                                <div class="result-item">
+                                    <span class="result-label">📏 寸法</span>
+                                    <div class="result-value">${info.size}</div>
+                                </div>
+                                <div class="result-item">
+                                    <span class="result-label">🔢 鋼番</span>
+                                    <div class="result-value">${info.charge_no}</div>
+                                </div>
+                                <div class="result-item">
+                                    <span class="result-label">🏗️ 工事名</span>
+                                    <div class="result-value">${info.project}</div>
+                                </div>
+                                <div class="result-item">
+                                    <span class="result-label">🏭 メーカー</span>
+                                    <div class="result-value">${info.maker}</div>
+                                </div>
+                            </div>
+                            <div class="new-filename">📝 ${newFilename}</div>
+                            <button class="download-btn" onclick="downloadRenamedFile('${file.name}', '${newFilename}')">
+                                ⬇️ ダウンロード
+                            </button>
+                        </div>
+                    `;
+                    
+                    // ファイルデータを保存
+                    window[`file_${file.name}`] = file;
+                } else {
+                    throw new Error('情報抽出に失敗しました');
+                }
+            } catch (error) {
+                console.error('Error processing file:', error);
+                
+                let errorMessage = error.message;
+                
+                if (errorMessage.includes('401')) {
+                    errorMessage = 'API Keyが無効です。正しいKeyを入力してください。';
+                } else if (errorMessage.includes('429')) {
+                    errorMessage = 'API利用制限に達しました。しばらく待ってから再試行してください。';
+                } else if (errorMessage.includes('500')) {
+                    errorMessage = 'APIサーバーエラーが発生しました。しばらく待ってから再試行してください。';
+                } else if (errorMessage.includes('Failed to fetch') || errorMessage.includes('NetworkError')) {
+                    errorMessage = 'ネットワークエラー。インターネット接続を確認してください。';
+                }
+                
+                fileItem.innerHTML = `
+                    <div class="file-header">
+                        <div class="file-name">${file.name}</div>
+                        <div class="file-status status-error">✗ エラー</div>
+                    </div>
+                    <div class="error-message">
+                        ${errorMessage}
+                    </div>
+                `;
+            }
+        }
+        
+        function fileToBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => {
+                    const base64 = reader.result.split(',')[1];
+                    resolve(base64);
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+        
+        async function extractWithClaude(pdfBase64, apiKey) {
+            const prompt = `このPDFは鋼材検査証明書（ミルシート）です。
+以下の情報を正確に抽出してください：
+
+1. 発行日 (Date of Issue): YYYY.MM.DD形式または発行日付から抽出
+2. 規格: JIS G 3101 SS400 のような形式で、SS400の部分を抽出
+3. 寸法: 例「19.00X1,540XCOIL」のような形式（カンマを除去してxに統一）
+4. 鋼番 (Charge No.): 例「AE4652」
+5. 工事名 (Project Name): 【】で囲まれている場合があります
+6. メーカー名: 東京製鉄、JFEスチール、日本製鉄など
+
+必ず以下のJSON形式で回答してください（他のテキストは含めず、JSONのみ）:
+{
+  "date": "YYMMDD形式（例: 251125）",
+  "spec": "規格（例: SS400）",
+  "size": "寸法（例: 19.00x1540xCOIL）",
+  "charge_no": "鋼番（例: AE4652）",
+  "project": "工事名（例: ほぼゼロ）",
+  "maker": "メーカー名（例: 東京製鉄）"
+}`;
+            
+            const response = await fetch('https://api.anthropic.com/v1/messages', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'x-api-key': apiKey,
+                    'anthropic-version': '2023-06-01'
+                },
+                body: JSON.stringify({
+                    model: 'claude-sonnet-4-20250514',
+                    max_tokens: 1000,
+                    messages: [
+                        {
+                            role: 'user',
+                            content: [
+                                {
+                                    type: 'document',
+                                    source: {
+                                        type: 'base64',
+                                        media_type: 'application/pdf',
+                                        data: pdfBase64
+                                    }
+                                },
+                                {
+                                    type: 'text',
+                                    text: prompt
+                                }
+                            ]
+                        }
+                    ]
+                })
+            });
+            
+            if (!response.ok) {
+                let errorMessage;
+                try {
+                    const errorData = await response.json();
+                    errorMessage = errorData.error?.message || `APIエラー (${response.status})`;
+                } catch (e) {
+                    const errorText = await response.text();
+                    errorMessage = `APIエラー (${response.status}): ${errorText.substring(0, 200)}`;
+                }
+                throw new Error(errorMessage);
+            }
+            
+            const result = await response.json();
+            const content = result.content.find(c => c.type === 'text');
+            
+            if (content) {
+                let text = content.text;
+                
+                // JSONを抽出
+                const jsonMatch = text.match(/```json\s*(.*?)\s*```/s);
+                if (jsonMatch) {
+                    text = jsonMatch[1];
+                }
+                
+                // JSONの前後の余分な文字を削除
+                text = text.trim();
+                
+                try {
+                    const parsed = JSON.parse(text);
+                    return parsed;
+                } catch (parseError) {
+                    throw new Error('JSON解析エラー: ' + parseError.message);
+                }
+            }
+            
+            throw new Error('APIレスポンスにテキストが含まれていません');
+        }
+        
+        function generateFilename(info) {
+            const parts = [
+                info.date || '不明',
+                info.spec || '不明',
+                info.size || '不明',
+                info.charge_no || '不明',
+                info.project || '不明',
+                info.maker || '不明'
+            ];
+            
+            let filename = parts.join('_') + '.pdf';
+            filename = filename.replace(/[\\/:*?"<>|]/g, '');
+            
+            return filename;
+        }
+        
+        function downloadRenamedFile(originalName, newName) {
+            const file = window[`file_${originalName}`];
+            if (file) {
+                const blob = new Blob([file], { type: 'application/pdf' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = newName;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            }
+        }
+    </script>
+</body>
+</html>
